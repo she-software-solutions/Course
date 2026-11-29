@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, BarChart3, CalendarDays, Check, ClipboardCheck, Clock, FileText, Globe, Infinity as InfinityIcon, Lock, MessageCircle, PlayCircle, Users } from "lucide-react";
+import { Award, BarChart3, CalendarDays, Check, ClipboardCheck, Clock, FileText, Globe, Lock, MessageCircle, PlayCircle, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { getEmbedUrl } from "@/lib/video";
+import { isEnrollmentActive } from "@/lib/learning";
 import { CourseThumb } from "@/components/course/course-thumb";
 import { EnrollPanel } from "@/components/course/enroll-panel";
 import { ReviewForm } from "@/components/course/review-form";
@@ -54,6 +55,8 @@ export default async function CoursePage({ params }: { params: Params }) {
     user ? db.review.findUnique({ where: { userId_courseId: { userId: user.id, courseId: course.id } } }) : null,
   ]);
 
+  const activeEnrollment = isEnrollmentActive(enrollment);
+  const expiredOn = enrollment && !activeEnrollment ? enrollment.expiresAt : null;
   const lessons = course.sections.flatMap((s) => s.lessons);
   const totalMinutes = lessons.reduce((a, l) => a + l.durationMin, 0);
   const quizCount = course.sections.reduce((a, s) => a + s.quizzes.length, 0);
@@ -67,7 +70,7 @@ export default async function CoursePage({ params }: { params: Params }) {
     { icon: ClipboardCheck, t: plural(quizCount, "quiz", "quizzes") },
     { icon: FileText, t: plural(assignmentCount, "mentor-reviewed assignment") },
     { icon: MessageCircle, t: "Lesson Q&A with the tutor" },
-    { icon: InfinityIcon, t: "Lifetime access" },
+    { icon: CalendarDays, t: "1 year of access from enrollment" },
     ...(course.certificateOn ? [{ icon: Award, t: "Verified certificate of completion" }] : []),
   ];
 
@@ -97,7 +100,7 @@ export default async function CoursePage({ params }: { params: Params }) {
             <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{course.title}</h1>
             {course.subtitle ? <p className="mt-3 text-lg text-white/75">{course.subtitle}</p> : null}
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              {course.isFeatured ? <Badge tone="brand">Bestseller</Badge> : null}
+              {course.isFeatured ? <Badge tone="brand">Featured</Badge> : null}
               {course._count.reviews ? (
                 <span className="flex items-center gap-1.5">
                   <span className="font-bold text-amber-400">{avg.toFixed(1)}</span>
@@ -106,7 +109,7 @@ export default async function CoursePage({ params }: { params: Params }) {
                 </span>
               ) : null}
               <span className="flex items-center gap-1.5 text-white/80">
-                <Users className="h-4 w-4" /> {course._count.enrollments.toLocaleString("en-IN")} learners
+                <Users className="h-4 w-4" /> {plural(course._count.enrollments, "learner")}
               </span>
             </div>
             <p className="mt-4 text-sm text-white/70">
@@ -222,7 +225,7 @@ export default async function CoursePage({ params }: { params: Params }) {
                 </span>
               ) : null}
             </div>
-            {enrollment ? (
+            {activeEnrollment ? (
               <div className="mt-4">
                 <ReviewForm courseId={course.id} initial={myReview ? { rating: myReview.rating, comment: myReview.comment } : undefined} />
               </div>
@@ -275,11 +278,19 @@ export default async function CoursePage({ params }: { params: Params }) {
                 slug={course.slug}
                 title={course.title}
                 price={course.price}
-                enrolled={Boolean(enrollment)}
+                enrolled={activeEnrollment}
+                renewing={Boolean(expiredOn)}
                 signedIn={Boolean(user)}
                 canManage={canManage}
                 user={user ? { name: user.name, email: user.email } : undefined}
               />
+              {expiredOn ? (
+                <p className="rounded-lg bg-warning-soft px-3 py-2 text-center text-sm text-warning">
+                  Your access expired on {formatDate(expiredOn)}. Enroll again to renew for 1 year — your progress is saved.
+                </p>
+              ) : enrollment?.expiresAt ? (
+                <p className="text-center text-xs text-muted-foreground">Access valid until {formatDate(enrollment.expiresAt)}</p>
+              ) : null}
               {canManage ? (
                 <Link href={`/tutor/courses/${course.id}`} className="block text-center text-sm font-semibold text-primary hover:underline">
                   Edit this course

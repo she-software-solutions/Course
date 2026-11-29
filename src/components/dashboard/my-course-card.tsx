@@ -3,9 +3,12 @@ import { CheckCircle2, PlayCircle } from "lucide-react";
 import { CourseThumb } from "@/components/course/course-thumb";
 import { Progress } from "@/components/ui/misc";
 import type { MyCourse } from "@/lib/learner";
+import { formatDate } from "@/lib/utils";
 
 export function MyCourseCard({ item }: { item: MyCourse }) {
-  const href = `/learn/${item.course.slug}${item.lastLessonId ? `?lesson=${item.lastLessonId}` : ""}`;
+  const href = item.expired
+    ? `/courses/${item.course.slug}`
+    : `/learn/${item.course.slug}${item.lastLessonId ? `?lesson=${item.lastLessonId}` : ""}`;
   return (
     <Link href={href} className="group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition hover:shadow-md">
       <div className="relative">
@@ -23,7 +26,9 @@ export function MyCourseCard({ item }: { item: MyCourse }) {
             <span>
               {item.completed}/{item.total} lessons
             </span>
-            {item.completedAt ? (
+            {item.expired ? (
+              <span className="font-semibold text-warning">Expired · renew</span>
+            ) : item.completedAt ? (
               <span className="inline-flex items-center gap-1 font-semibold text-success">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Completed
               </span>
@@ -31,6 +36,7 @@ export function MyCourseCard({ item }: { item: MyCourse }) {
               <span className="font-semibold text-primary">{item.percent}%</span>
             )}
           </div>
+          {item.expiresAt && !item.expired ? <p className="mt-1 text-[11px] text-muted-foreground">Access until {formatDate(item.expiresAt)}</p> : null}
         </div>
       </div>
     </Link>

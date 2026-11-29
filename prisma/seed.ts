@@ -1,6 +1,6 @@
 /**
  * Seed script.
- *   npm run db:seed                 → admin + categories + demo content
+ *   npm run db:seed                 → admin + categories + one demo course, demo tutor/learner, internships
  *   SEED_DEMO=false npm run db:seed → admin + categories only (use for production)
  */
 import "dotenv/config";
@@ -44,7 +44,7 @@ type C = {
   subtitle: string;
   description: string;
   category: string;
-  tutor: "priya" | "kavya" | "anitha";
+  tutor: "demo";
   price: number;
   mrp?: number;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL_LEVELS";
@@ -54,6 +54,7 @@ type C = {
   sections: S[];
 };
 
+// Demo course shown until real tutors publish their own.
 const courses: C[] = [
   {
     slug: "full-stack-web-development-react-nextjs",
@@ -62,7 +63,7 @@ const courses: C[] = [
     description:
       "A complete, project-driven path from HTML and CSS fundamentals to building full-stack applications with React and Next.js. You will learn component design, state management, routing, APIs, authentication and deployment while building a portfolio-ready capstone project reviewed by mentors.",
     category: "web-development",
-    tutor: "priya",
+    tutor: "demo",
     price: 299900,
     mrp: 799900,
     level: "BEGINNER",
@@ -125,255 +126,6 @@ const courses: C[] = [
       },
     ],
   },
-  {
-    slug: "python-programming-for-beginners",
-    title: "Python Programming for Beginners",
-    subtitle: "Start coding with the world's most beginner-friendly language.",
-    description:
-      "Learn Python from zero: variables, control flow, functions, data structures and file handling, with hands-on exercises after every lesson. Ideal for students and freshers starting their programming journey.",
-    category: "programming",
-    tutor: "kavya",
-    price: 0,
-    level: "BEGINNER",
-    outcomes: ["Write Python programs confidently", "Use lists, dictionaries and sets", "Write reusable functions", "Read and write files", "Solve beginner coding problems"],
-    requirements: ["No programming experience required"],
-    sections: [
-      {
-        title: "Python Basics",
-        lessons: [
-          { t: "Installing Python & your first program", v: V.python, d: 12, p: true },
-          { t: "Variables and data types", v: V.python, d: 18 },
-          { t: "Conditions and loops", v: V.python, d: 24 },
-        ],
-        quiz: {
-          title: "Python basics quiz",
-          questions: [
-            { prompt: "Which keyword defines a function in Python?", options: ["func", "def", "function", "lambda"], correct: 1 },
-            { prompt: "What is the output of len([1, 2, 3])?", options: ["2", "3", "4", "Error"], correct: 1 },
-            { prompt: "Which type is immutable?", options: ["list", "dict", "tuple", "set"], correct: 2 },
-          ],
-        },
-      },
-      {
-        title: "Working with Data",
-        lessons: [
-          { t: "Lists and tuples", v: V.python, d: 20 },
-          { t: "Dictionaries and sets", v: V.python, d: 19 },
-          { t: "Functions and modules", v: V.python, d: 26 },
-        ],
-        assignment: {
-          title: "Student marks analyser",
-          instructions: "Write a Python program that reads student names and marks, then prints the class average, topper and a grade for each student. Share a GitHub or Google Drive link to your code.",
-        },
-      },
-    ],
-  },
-  {
-    slug: "machine-learning-foundations-python",
-    title: "Machine Learning Foundations with Python",
-    subtitle: "Understand and build ML models — from regression to neural networks.",
-    description:
-      "A practical introduction to machine learning using Python, NumPy, pandas and scikit-learn. Covers supervised and unsupervised learning, model evaluation and a final project you can add to your resume.",
-    category: "data-science-ai",
-    tutor: "anitha",
-    price: 349900,
-    mrp: 899900,
-    level: "INTERMEDIATE",
-    featured: true,
-    outcomes: ["Prepare and explore datasets with pandas", "Train regression and classification models", "Evaluate models with the right metrics", "Understand neural network basics", "Ship an end-to-end ML project"],
-    requirements: ["Basic Python knowledge", "High-school mathematics"],
-    sections: [
-      {
-        title: "Introduction to Machine Learning",
-        lessons: [
-          { t: "What is machine learning?", v: V.ml, d: 15, p: true },
-          { t: "Data preparation with pandas", v: V.ml, d: 28 },
-          { t: "Your first model: linear regression", v: V.ml, d: 30 },
-        ],
-        quiz: {
-          title: "ML concepts quiz",
-          questions: [
-            { prompt: "Predicting house prices is an example of…", options: ["Classification", "Regression", "Clustering", "Reinforcement learning"], correct: 1 },
-            { prompt: "Which split is used to measure performance on unseen data?", options: ["Training set", "Test set", "Feature set", "Label set"], correct: 1 },
-            { prompt: "K-Means is a … algorithm.", options: ["Supervised", "Unsupervised", "Reinforcement", "Rule-based"], correct: 1 },
-          ],
-        },
-      },
-      {
-        title: "Classification & Evaluation",
-        lessons: [
-          { t: "Logistic regression & decision trees", v: V.ml, d: 33 },
-          { t: "Precision, recall and the confusion matrix", v: V.ml, d: 21 },
-          { t: "Neural networks: an intuition", v: V.ml, d: 27 },
-        ],
-        assignment: {
-          title: "Predict student placement outcomes",
-          instructions: "Using any public placement dataset, build a classification model, report accuracy, precision and recall, and explain your feature choices. Submit a Colab/GitHub notebook link.",
-        },
-      },
-    ],
-  },
-  {
-    slug: "flutter-app-development",
-    title: "Flutter App Development: Android & iOS",
-    subtitle: "Ship beautiful cross-platform mobile apps from a single codebase.",
-    description: "Learn Dart and Flutter to build fast, beautiful apps for Android and iOS. Covers widgets, layouts, navigation, state management, REST APIs and publishing to the stores.",
-    category: "mobile-development",
-    tutor: "priya",
-    price: 249900,
-    mrp: 599900,
-    level: "BEGINNER",
-    outcomes: ["Write Dart confidently", "Compose UIs with Flutter widgets", "Manage state and navigation", "Consume REST APIs", "Prepare apps for Play Store and App Store"],
-    requirements: ["Basic programming knowledge", "A computer that can run Android Studio"],
-    sections: [
-      {
-        title: "Dart & Flutter Basics",
-        lessons: [
-          { t: "Setting up Flutter", v: V.flutter, d: 16, p: true },
-          { t: "Dart language essentials", v: V.flutter, d: 29 },
-          { t: "Widgets and layouts", v: V.flutter, d: 31 },
-        ],
-        quiz: {
-          title: "Flutter fundamentals quiz",
-          questions: [
-            { prompt: "Which language is used to write Flutter apps?", options: ["Kotlin", "Swift", "Dart", "JavaScript"], correct: 2 },
-            { prompt: "Which widget has mutable state?", options: ["StatelessWidget", "StatefulWidget", "Container", "Text"], correct: 1 },
-          ],
-        },
-      },
-      {
-        title: "Building Real Apps",
-        lessons: [
-          { t: "Navigation and routing", v: V.flutter, d: 22 },
-          { t: "State management", v: V.flutter, d: 34 },
-          { t: "Working with REST APIs", v: V.flutter, d: 28 },
-        ],
-      },
-    ],
-  },
-  {
-    slug: "ui-ux-design-essentials",
-    title: "UI/UX Design Essentials",
-    subtitle: "Design intuitive, accessible interfaces users love.",
-    description: "Master the fundamentals of user experience and interface design: research, wireframing, visual hierarchy, typography, colour, accessibility and prototyping — with a case study for your portfolio.",
-    category: "ui-ux-design",
-    tutor: "kavya",
-    price: 199900,
-    mrp: 499900,
-    level: "ALL_LEVELS",
-    outcomes: ["Apply the design thinking process", "Create wireframes and prototypes", "Use typography, colour and spacing well", "Design for accessibility", "Present a UX case study"],
-    requirements: ["No design experience needed", "A free Figma account"],
-    sections: [
-      {
-        title: "Foundations of UX",
-        lessons: [
-          { t: "What is UX design?", v: V.html, d: 12, p: true },
-          { t: "User research & personas", v: V.html, d: 20 },
-          { t: "Information architecture & wireframes", v: V.html, d: 24 },
-        ],
-      },
-      {
-        title: "Visual & Interaction Design",
-        lessons: [
-          { t: "Typography, colour and spacing", v: V.html, d: 26 },
-          { t: "Accessibility essentials", v: V.html, d: 18 },
-          { t: "Prototyping and usability testing", v: V.html, d: 23 },
-        ],
-        assignment: { title: "Redesign a college website homepage", instructions: "Pick any college website, identify 3 usability problems and design an improved homepage in Figma. Share the Figma link with a short explanation of your decisions." },
-      },
-    ],
-  },
-  {
-    slug: "git-and-github-for-teams",
-    title: "Git & GitHub for Teams",
-    subtitle: "Version control and collaboration workflows every developer needs.",
-    description: "Learn Git from the ground up and collaborate like a professional: branching, merging, pull requests, code reviews and resolving conflicts.",
-    category: "tools-devops",
-    tutor: "anitha",
-    price: 0,
-    level: "BEGINNER",
-    outcomes: ["Track changes with Git", "Branch, merge and resolve conflicts", "Collaborate through pull requests", "Follow team Git workflows"],
-    requirements: ["Basic computer skills"],
-    sections: [
-      {
-        title: "Git Essentials",
-        lessons: [
-          { t: "Why version control?", v: V.git, d: 8, p: true },
-          { t: "Commits, branches and merges", v: V.git, d: 22 },
-          { t: "GitHub, pull requests and reviews", v: V.git, d: 20 },
-        ],
-        quiz: {
-          title: "Git quiz",
-          questions: [
-            { prompt: "Which command creates a new branch and switches to it?", options: ["git branch -d", "git switch -c", "git merge", "git push -u"], correct: 1 },
-            { prompt: "A pull request is used to…", options: ["Delete a repo", "Propose and review changes", "Clone a repo", "Revert a commit"], correct: 1 },
-          ],
-        },
-      },
-    ],
-  },
-  {
-    slug: "sql-and-database-design",
-    title: "SQL & Database Design",
-    subtitle: "Query, model and optimise relational databases.",
-    description: "From SELECT statements to normalised schema design: learn SQL hands-on with PostgreSQL and MySQL, including joins, aggregations, indexes and transactions.",
-    category: "databases",
-    tutor: "anitha",
-    price: 149900,
-    mrp: 399900,
-    level: "BEGINNER",
-    outcomes: ["Write SELECT, JOIN and GROUP BY queries", "Design normalised schemas", "Use indexes and transactions", "Model real-world applications"],
-    requirements: ["No prior database knowledge"],
-    sections: [
-      {
-        title: "Querying Data",
-        lessons: [
-          { t: "Relational databases explained", v: V.sql, d: 14, p: true },
-          { t: "SELECT, WHERE and ORDER BY", v: V.sql, d: 21 },
-          { t: "Joins and aggregations", v: V.sql, d: 29 },
-        ],
-      },
-      {
-        title: "Designing Databases",
-        lessons: [
-          { t: "Entity relationships & normalisation", v: V.sql, d: 25 },
-          { t: "Indexes, constraints and transactions", v: V.sql, d: 23 },
-        ],
-      },
-    ],
-  },
-  {
-    slug: "interview-preparation-portfolio-building",
-    title: "Interview Preparation & Portfolio Building",
-    subtitle: "Stand out to recruiters and crack technical interviews with confidence.",
-    description: "Based on our popular workshops: craft a strong resume and portfolio, master technical fundamentals, practise HR and technical rounds and learn how interviewers think.",
-    category: "career",
-    tutor: "kavya",
-    price: 99900,
-    mrp: 249900,
-    level: "ALL_LEVELS",
-    featured: true,
-    outcomes: ["Build a professional portfolio and resume", "Answer HR questions with structure", "Approach technical rounds methodically", "Understand the interviewer's perspective"],
-    requirements: ["Final-year students, freshers or job switchers"],
-    sections: [
-      {
-        title: "Your Professional Profile",
-        lessons: [
-          { t: "What recruiters look for", v: V.git, d: 10, p: true },
-          { t: "Building a portfolio that gets noticed", v: V.html, d: 18 },
-          { t: "Resume and LinkedIn makeover", v: V.html, d: 16 },
-        ],
-      },
-      {
-        title: "Cracking the Interview",
-        lessons: [
-          { t: "Technical fundamentals revision", v: V.js, d: 24 },
-          { t: "Mock HR interview walkthrough", v: V.js, d: 18 },
-        ],
-        assignment: { title: "Submit your portfolio for review", instructions: "Share your portfolio website (or PDF) and resume link. Your mentor will review and send personalised feedback." },
-      },
-    ],
-  },
 ];
 
 async function main() {
@@ -395,35 +147,25 @@ async function main() {
     return;
   }
 
-  const tutorPw = await hash("Tutor@12345");
-  const tutors = {
-    priya: await db.user.upsert({
-      where: { email: "priya.tutor@example.com" },
-      update: {},
-      create: { name: "Priya Raman", email: "priya.tutor@example.com", passwordHash: tutorPw, role: "TUTOR", headline: "Senior Full-Stack Engineer", bio: "Full-stack developer and mentor with years of experience building web and mobile products for startups." },
-    }),
-    kavya: await db.user.upsert({
-      where: { email: "kavya.tutor@example.com" },
-      update: {},
-      create: { name: "Kavya Sundar", email: "kavya.tutor@example.com", passwordHash: tutorPw, role: "TUTOR", headline: "Product Designer & Career Coach", bio: "Designer and career mentor who has guided hundreds of students through portfolios and interviews." },
-    }),
-    anitha: await db.user.upsert({
-      where: { email: "anitha.tutor@example.com" },
-      update: {},
-      create: { name: "Anitha Krishnan", email: "anitha.tutor@example.com", passwordHash: tutorPw, role: "TUTOR", headline: "Data Scientist", bio: "Data scientist specialising in machine learning, databases and analytics education." },
-    }),
-  };
+  const demoTutor = await db.user.upsert({
+    where: { email: "tutor@example.com" },
+    update: {},
+    create: {
+      name: "Demo Tutor",
+      email: "tutor@example.com",
+      passwordHash: await hash("Tutor@12345"),
+      role: "TUTOR",
+      headline: "Sample instructor account",
+      bio: "This is a demo tutor account used to showcase the platform. Real She Software Solutions mentors will appear here once they join.",
+    },
+  });
+  const tutors = { demo: demoTutor };
 
-  const learnerPw = await hash("Learner@12345");
-  const learners = [];
-  for (const [name, email] of [
-    ["Demo Learner", "learner@example.com"],
-    ["Meera Nair", "meera@example.com"],
-    ["Divya Prakash", "divya@example.com"],
-    ["Arjun Kumar", "arjun@example.com"],
-  ] as const) {
-    learners.push(await db.user.upsert({ where: { email }, update: {}, create: { name, email, passwordHash: learnerPw, role: "LEARNER" } }));
-  }
+  const learner = await db.user.upsert({
+    where: { email: "learner@example.com" },
+    update: {},
+    create: { name: "Demo Learner", email: "learner@example.com", passwordHash: await hash("Learner@12345"), role: "LEARNER" },
+  });
 
   const catIds = Object.fromEntries((await db.category.findMany()).map((c) => [c.slug, c.id]));
 
@@ -462,56 +204,15 @@ async function main() {
     });
   }
 
-  // A draft course awaiting admin review
-  if (!(await db.course.findUnique({ where: { slug: "javascript-dsa-interview-patterns" } }))) {
-    await db.course.create({
-      data: {
-        slug: "javascript-dsa-interview-patterns",
-        title: "JavaScript DSA: Interview Patterns",
-        subtitle: "Arrays, hashing, two pointers, recursion and more.",
-        description: "Practise the most common data-structure and algorithm patterns asked in product-company interviews, in JavaScript.",
-        price: 149900,
-        level: "INTERMEDIATE",
-        outcomes: ["Recognise common DSA patterns", "Analyse time and space complexity"],
-        requirements: ["Comfortable with JavaScript basics"],
-        status: "PENDING_REVIEW",
-        tutorId: tutors.priya.id,
-        categoryId: catIds["programming"],
-        sections: { create: [{ title: "Arrays & Hashing", position: 0, lessons: { create: [{ title: "Big-O in 10 minutes", videoUrl: V.js, durationMin: 10, position: 0, isPreview: true }] } }] },
-      },
-    });
-  }
-
-  // Enrollments, progress, payments and reviews for demo learners
-  const all = await db.course.findMany({ where: { status: "PUBLISHED" }, include: { sections: { include: { lessons: true } } } });
-  const reviewText = [
-    "Clear explanations and very practical projects. The mentor support made a big difference.",
-    "Step-by-step guidance that is easy to follow. I finally understand the concepts.",
-    "Hands-on sessions and real-world examples make it highly effective and engaging.",
-    "Great structure and helpful assignments. Would recommend to my friends.",
-  ];
-  for (const [i, learner] of learners.entries()) {
-    for (const [j, course] of all.entries()) {
-      if ((i + j) % 2 === 1 && i !== 0) continue;
-      if (i === 0 && j > 3) continue;
-      await db.enrollment.upsert({ where: { userId_courseId: { userId: learner.id, courseId: course.id } }, update: {}, create: { userId: learner.id, courseId: course.id } });
-      if (course.price > 0) {
-        const existing = await db.payment.findFirst({ where: { userId: learner.id, courseId: course.id, status: "PAID" } });
-        if (!existing)
-          await db.payment.create({ data: { userId: learner.id, courseId: course.id, amount: course.price, status: "PAID", provider: "seed", razorpayOrderId: `seed_order_${learner.id}_${course.id}`, razorpayPaymentId: `seed_pay_${learner.id}_${course.id}` } });
-      }
-      const lessons = course.sections.flatMap((s) => s.lessons);
-      for (const lesson of lessons.slice(0, Math.ceil(lessons.length * (0.25 + ((i + j) % 3) * 0.25)))) {
-        await db.lessonProgress.upsert({ where: { userId_lessonId: { userId: learner.id, lessonId: lesson.id } }, update: {}, create: { userId: learner.id, lessonId: lesson.id } });
-      }
-      if (i > 0) {
-        await db.review.upsert({
-          where: { userId_courseId: { userId: learner.id, courseId: course.id } },
-          update: {},
-          create: { userId: learner.id, courseId: course.id, rating: (i + j) % 4 === 0 ? 4 : 5, comment: reviewText[(i + j) % reviewText.length] },
-        });
-      }
-    }
+  // Demo learner enrolled in the demo course (1-year validity) with a little progress
+  const demoCourse = await db.course.findUniqueOrThrow({ where: { slug: courses[0]!.slug }, include: { sections: { orderBy: { position: "asc" }, include: { lessons: { orderBy: { position: "asc" } } } } } });
+  await db.enrollment.upsert({
+    where: { userId_courseId: { userId: learner.id, courseId: demoCourse.id } },
+    update: {},
+    create: { userId: learner.id, courseId: demoCourse.id, expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
+  });
+  for (const lesson of demoCourse.sections.flatMap((s) => s.lessons).slice(0, 3)) {
+    await db.lessonProgress.upsert({ where: { userId_lessonId: { userId: learner.id, lessonId: lesson.id } }, update: {}, create: { userId: learner.id, lessonId: lesson.id } });
   }
 
   const internships = [
@@ -535,20 +236,9 @@ async function main() {
     }
   }
 
-  if ((await db.event.count()) === 0) {
-    const day = 1000 * 60 * 60 * 24;
-    await db.event.createMany({
-      data: [
-        { title: "Portfolio Building Workshop", slug: "portfolio-building-workshop", kind: "Workshop", description: "Learn how to create a professional portfolio that showcases your skills and projects to recruiters.", startsAt: new Date(Date.now() + 10 * day), mode: "ONLINE", meetingUrl: "https://meet.google.com/", capacity: 200 },
-        { title: "Interview Preparation Seminar", slug: "interview-preparation-seminar", kind: "Seminar", description: "Understand the interviewer's perspective, strengthen your fundamentals and practise presenting your knowledge clearly.", startsAt: new Date(Date.now() + 18 * day), mode: "HYBRID", location: "Salem, Tamil Nadu", capacity: 150 },
-        { title: "She Hack 2027 — Student Hackathon", slug: "she-hack-2027", kind: "Hackathon", description: "A 24-hour hackathon for college students to build solutions for real community problems, with mentors from industry.", startsAt: new Date(Date.now() + 40 * day), mode: "OFFLINE", location: "Chennai, Tamil Nadu", capacity: 300 },
-      ],
-    });
-  }
-
   console.log("Done.");
   console.log("  Admin   → admin@shesoftwaresolutions.com / Admin@12345");
-  console.log("  Tutor   → priya.tutor@example.com / Tutor@12345");
+  console.log("  Tutor   → tutor@example.com / Tutor@12345");
   console.log("  Learner → learner@example.com / Learner@12345");
 }
 

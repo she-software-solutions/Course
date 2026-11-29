@@ -15,14 +15,25 @@ export async function getCourseCurriculum(courseId: string) {
   });
 }
 
-/** Whether a user can open the learning player for a course. */
+/** Enrollments give access for this many days (renewable by enrolling again). */
+export const ENROLLMENT_VALIDITY_DAYS = 365;
+
+export function newExpiry(from = new Date()) {
+  return new Date(from.getTime() + ENROLLMENT_VALIDITY_DAYS * 24 * 60 * 60 * 1000);
+}
+
+export function isEnrollmentActive(e: { expiresAt: Date | null } | null | undefined) {
+  return Boolean(e && (!e.expiresAt || e.expiresAt > new Date()));
+}
+
+/** Whether a user can open the learning player for a course (staff always; learners while enrollment is valid). */
 export async function canAccessCourse(user: SessionUser, course: { id: string; tutorId: string }) {
   if (user.role === "ADMIN" || course.tutorId === user.id) return true;
   const enrollment = await db.enrollment.findUnique({
     where: { userId_courseId: { userId: user.id, courseId: course.id } },
-    select: { id: true },
+    select: { expiresAt: true },
   });
-  return Boolean(enrollment);
+  return isEnrollmentActive(enrollment);
 }
 
 export async function getCourseProgress(userId: string, courseId: string) {
@@ -78,13 +89,21 @@ export async function evaluateCompletion(userId: string, courseId: string) {
   return { completed: true, certificateCode };
 }
 
-/** Enroll a user (idempotent). */
+/**
+ * Enroll a user, or renew an expired enrollment for another validity period.
+ * Re-calling while the enrollment is still active leaves it unchanged (idempotent
+ * for payment verification + webhook both firing).
+ */
 export async function enrollUser(userId: string, courseId: string) {
-  return db.enrollment.upsert({
-    where: { userId_courseId: { userId, courseId } },
-    update: {},
-    create: { userId, courseId },
-  });
+  const existing = await db.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } });
+  if (existing && isEnrollmentActive(existing)) return existing;
+  if (existing) return db.enrollment.update({ where: { id: existing.id }, data: { expiresAt: newExpiry() } });
+  try {
+    return await db.enrollment.create({ data: { userId, courseId, expiresAt: newExpiry() } });
+  } catch {
+    // concurrent verify + webhook: the other request created it first
+    return db.enrollment.findUniqueOrThrow({ where: { userId_courseId: { userId, courseId } } });
+  }
 }
 
 /** Rating summaries for many courses in one query. */

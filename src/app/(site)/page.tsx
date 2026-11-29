@@ -33,14 +33,12 @@ const testimonials = [
 ];
 
 export default async function HomePage() {
-  const [featured, popularFree, categories, stats, events] = await Promise.all([
+  const [featured, popularFree, categories, events] = await Promise.all([
     getCourseCards({ take: 8 }),
     getCourseCards({ where: { price: 0 }, take: 4 }),
     db.category.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { courses: { where: { status: "PUBLISHED" } } } } } }),
-    Promise.all([db.user.count({ where: { role: "LEARNER" } }), db.course.count({ where: { status: "PUBLISHED" } }), db.user.count({ where: { role: "TUTOR" } }), db.certificate.count()]),
     db.event.findMany({ where: { isPublished: true, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 3 }),
   ]);
-  const [learnerCount, courseCount, tutorCount] = stats;
 
   return (
     <>
@@ -104,10 +102,10 @@ export default async function HomePage() {
         <div className="border-t border-white/10 bg-black/20">
           <div className="container-page grid grid-cols-2 gap-6 py-6 text-center md:grid-cols-4">
             {[
-              { v: `${Math.max(learnerCount, 1).toLocaleString("en-IN")}+`, l: "Active learners" },
-              { v: `${courseCount}+`, l: "Expert-led courses" },
-              { v: `${tutorCount}+`, l: "Industry mentors" },
-              { v: "24/7", l: "Learner support" },
+              { v: "HD", l: "Video lessons" },
+              { v: "1:1", l: "Mentor Q&A" },
+              { v: "1 year", l: "Course access" },
+              { v: "Verified", l: "Certificates" },
             ].map((s) => (
               <div key={s.l}>
                 <p className="text-2xl font-extrabold sm:text-3xl">{s.v}</p>

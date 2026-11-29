@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { isEnrollmentActive } from "@/lib/learning";
 import { getCurrentUser } from "@/lib/session";
 import { createRazorpayOrder, devPaymentsEnabled, publicKeyId, razorpayEnabled } from "@/lib/razorpay";
 
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   if (course.price <= 0) return NextResponse.json({ error: "This course is free" }, { status: 400 });
 
   const enrolled = await db.enrollment.findUnique({ where: { userId_courseId: { userId: user.id, courseId: course.id } } });
-  if (enrolled) return NextResponse.json({ alreadyEnrolled: true });
+  if (isEnrollmentActive(enrolled)) return NextResponse.json({ alreadyEnrolled: true });
 
   if (!razorpayEnabled) {
     if (!devPaymentsEnabled) return NextResponse.json({ error: "Payments are not configured yet. Please contact support." }, { status: 503 });

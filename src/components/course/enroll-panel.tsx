@@ -31,12 +31,13 @@ type Props = {
   title: string;
   price: number;
   enrolled: boolean;
+  renewing?: boolean;
   signedIn: boolean;
   canManage: boolean;
   user?: { name?: string | null; email?: string | null };
 };
 
-export function EnrollPanel({ courseId, slug, title, price, enrolled, signedIn, canManage, user }: Props) {
+export function EnrollPanel({ courseId, slug, title, price, enrolled, renewing, signedIn, canManage, user }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [paying, setPaying] = useState(false);
@@ -70,7 +71,7 @@ export function EnrollPanel({ courseId, slug, title, price, enrolled, signedIn, 
           })
         }
       >
-        {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Enroll for free
+        {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : null} {renewing ? "Renew free access" : "Enroll for free"}
       </button>
     );
   }
@@ -138,10 +139,17 @@ export function EnrollPanel({ courseId, slug, title, price, enrolled, signedIn, 
   return (
     <div className="space-y-2">
       <button type="button" disabled={paying} onClick={buy} className={buttonClass("primary", "lg", "w-full")}>
-        {paying ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Buy now
+        {paying ? <Loader2 className="h-5 w-5 animate-spin" /> : null} {renewing ? "Renew for 1 year" : "Buy now"}
       </button>
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="h-3.5 w-3.5" /> Secure payment via Razorpay · UPI, cards & netbanking
+      </p>
+      <p className="text-center text-xs text-muted-foreground">
+        Access is valid for 1 year. Enrollments are <strong>non-refundable</strong> — see our{" "}
+        <Link href="/legal/refunds" className="text-primary underline-offset-2 hover:underline">
+          refund policy
+        </Link>
+        .
       </p>
     </div>
   );

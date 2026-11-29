@@ -171,6 +171,7 @@ model Enrollment {
   course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   completedAt DateTime?
   lastLessonId String?
+  expiresAt   DateTime? // access validity (1 year from enrollment); null = no expiry
   createdAt   DateTime  @default(now())
 
   @@unique([userId, courseId])

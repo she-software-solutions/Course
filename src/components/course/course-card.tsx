@@ -15,7 +15,7 @@ export function CourseCard({ course }: { course: CourseCardData }) {
       <div className="relative">
         <CourseThumb title={course.title} thumbnail={course.thumbnail} category={course.category?.name} />
         <div className="absolute left-3 bottom-3 flex gap-1.5">
-          {course.isFeatured ? <Badge tone="dark">Bestseller</Badge> : null}
+          {course.isFeatured ? <Badge tone="dark">Featured</Badge> : null}
           {course.price === 0 ? <Badge tone="success" className="bg-white text-success">Free</Badge> : null}
         </div>
       </div>

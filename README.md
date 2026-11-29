@@ -33,6 +33,10 @@ Deactivated users are signed out within a minute.
 - **Certificates** issued automatically once every lesson is done and every quiz is passed. Each has a printable/PDF layout, a public verification page (`/verify`) and an "Add to LinkedIn" button
 - Dashboard with continue-learning cards, stats, purchases, internship applications and events
 
+### Enrollment validity and refunds
+- Every enrollment (free or paid) is valid for **1 year**. After that the player is locked; progress and certificates are kept, and the learner can renew by enrolling again. The validity period is `ENROLLMENT_VALIDITY_DAYS` in `src/lib/learning.ts`.
+- **No refunds once enrolled.** The policy is shown next to the Buy button and on `/legal/refunds`. As required by RBI and consumer-protection rules, it still covers duplicate charges, failed transactions and courses that can't be delivered, and it names a grievance officer.
+
 ### Payments (Razorpay)
 - Checkout with UPI, cards and netbanking (`/api/payments/order` → Razorpay Checkout → `/api/payments/verify` with HMAC signature verification)
 - A webhook at `/api/webhooks/razorpay` enrolls the learner even if the browser closes mid-payment
@@ -53,7 +57,7 @@ npm install
 cp .env.example .env                 # then fill in the values
 docker compose up -d                 # optional: local Postgres on :5432
 npx prisma migrate deploy            # create tables
-npm run db:seed                      # admin, categories and demo content
+npm run db:seed                      # admin, categories, one demo course, internships
 npm run dev                          # http://localhost:3000
 ```
 
@@ -62,7 +66,7 @@ npm run dev                          # http://localhost:3000
 | Role | Email | Password |
 | --- | --- | --- |
 | Admin | `admin@shesoftwaresolutions.com` | `Admin@12345` |
-| Tutor | `priya.tutor@example.com` (also `kavya.tutor@`, `anitha.tutor@`) | `Tutor@12345` |
+| Tutor (owns the demo course) | `tutor@example.com` | `Tutor@12345` |
 | Learner | `learner@example.com` | `Learner@12345` |
 
 > **Before going live, change the admin password** under Profile & settings. For a production database, seed only the admin and categories with `SEED_DEMO=false npm run db:seed`.
@@ -84,7 +88,7 @@ npm run dev                          # http://localhost:3000
 
 1. Create a Postgres database on Neon or Supabase and copy its connection string.
 2. Import this repository into Vercel and add the environment variables above.
-3. The build command `npm run build` runs `prisma generate`. Run `npx prisma migrate deploy` against the production database once, then after each schema change. You can also add it as a release step.
+3. Vercel automatically uses the `vercel-build` script, which runs `prisma generate`, then `prisma migrate deploy` (applies database migrations), then `next build`.
 4. Seed the admin: `SEED_DEMO=false npm run db:seed`.
 5. Configure the Razorpay webhook and the Google OAuth redirect URI with your domain.
 
@@ -117,6 +121,7 @@ src/
 
 ## Customisation notes
 - **Brand:** colours live in `src/app/globals.css` (`--brand`, `--primary`, `--ink`). Company details are in `src/lib/site.ts`. Logos are in `public/brand/`.
-- **Videos:** lessons use YouTube or Vimeo links (unlisted videos work). The demo seed uses public freeCodeCamp videos as placeholders; replace them with your own.
-- **Legal pages:** `/legal/terms`, `/legal/privacy` and `/legal/refunds` are templates. In particular, the 7-day / 30% refund rule is a placeholder. Have them reviewed before launch.
+- **Videos:** lessons use YouTube or Vimeo links (unlisted videos work). The demo course uses public freeCodeCamp videos as placeholders.
+- **Demo content:** the seed adds one demo course owned by "Demo Tutor". Real tutors sign up, are promoted to Tutor by an admin under Users & roles, and publish their own courses. Unpublish the demo course from Admin → Courses when it's no longer needed.
+- **Legal pages:** `/legal/terms`, `/legal/privacy` and `/legal/refunds` reflect the no-refund, 1-year-validity policy. Add the grievance officer's name, and have a lawyer review the pages before launch.
 - **Testimonials** on the homepage are the public Google reviews shown on shesoftwaresolutions.com.
