@@ -68,7 +68,7 @@ export default async function LegalPage({ params }: { params: Params }) {
   const d = docs[doc];
   if (!d) notFound();
   return (
-    <article className="container-page max-w-3xl py-14">
+    <article className="container-page py-14 [&>*]:max-w-3xl">
       <h1 className="text-3xl font-bold">{d.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{site.name}</p>
       <div className="mt-8 space-y-6">
