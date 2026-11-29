@@ -48,18 +48,47 @@ Deactivated users are signed out within a minute.
 
 ### Prerequisites
 - Node.js 20.9+ (tested with Node 22)
-- PostgreSQL 14+ (local via Docker, or hosted on [Neon](https://neon.tech) or [Supabase](https://supabase.com))
+- A PostgreSQL 14+ database: hosted on [Neon](https://neon.tech) (recommended) or [Supabase](https://supabase.com), or installed locally. See [Database](#database) below.
 
 ### Setup
 
 ```bash
 npm install
-cp .env.example .env                 # then fill in the values
-docker compose up -d                 # optional: local Postgres on :5432
+cp .env.example .env                 # then fill in the values (see Database below)
 npx prisma migrate deploy            # create tables
 npm run db:seed                      # admin, categories, one demo course, internships
 npm run dev                          # http://localhost:3000
 ```
+
+### Database
+
+Set `DATABASE_URL` in `.env` using one of these options.
+
+**Option 1 (recommended): free hosted PostgreSQL on Neon**
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the **Singapore** region, the closest to India.
+2. On the project dashboard, click **Connect** and copy the connection string. Make sure it ends with `?sslmode=require`.
+3. Paste it into `.env`:
+
+   ```env
+   DATABASE_URL="postgresql://USER:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+   ```
+
+Tip: Neon [database branches](https://neon.tech/docs/introduction/branching) let you keep development data separate from production. Use a `dev` branch's connection string locally and the main branch's in production.
+
+**Option 2: PostgreSQL installed on your computer**
+
+1. Download and install PostgreSQL from [postgresql.org/download](https://www.postgresql.org/download/). The installer includes pgAdmin and asks you to set a password for the `postgres` user.
+2. In pgAdmin, right-click **Databases → Create → Database…** and create a database named `she_courses`.
+3. Put this in `.env`, replacing `YOUR_PASSWORD`:
+
+   ```env
+   DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/she_courses"
+   ```
+
+   If the password contains special characters such as `@`, `#`, `:`, `/` or `%`, URL-encode them (for example, `@` becomes `%40` and `#` becomes `%23`).
+
+If you already use Docker, `docker compose up -d` starts a local database from the included `docker-compose.yml` instead (optional).
 
 ### Demo accounts (from the seed)
 
@@ -76,7 +105,7 @@ npm run dev                          # http://localhost:3000
 | Variable | Required | Notes |
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | PostgreSQL connection string |
-| `AUTH_SECRET` | ✅ | Generate with `openssl rand -base64 32` |
+| `AUTH_SECRET` | ✅ | Any long random string. Generate one with `openssl rand -base64 32`, or on Windows without openssl: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `AUTH_URL`, `NEXT_PUBLIC_APP_URL` | ✅ | The public URL of the site; used in certificate verification links |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | optional | Enables "Continue with Google". Callback URL: `<APP_URL>/api/auth/callback/google` |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | for paid courses | From Razorpay Dashboard → API Keys (start with `rzp_test_` keys) |
