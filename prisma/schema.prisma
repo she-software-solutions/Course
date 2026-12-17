@@ -61,6 +61,7 @@ model User {
   name         String
   email        String   @unique
   passwordHash String?
+  passwordChangedAt DateTime? // sessions issued before this are signed out
   image        String?
   role         Role     @default(LEARNER)
   headline     String?
@@ -83,6 +84,19 @@ model User {
   certificates           Certificate[]
   internshipApplications InternshipApplication[]
   eventRegistrations     EventRegistration[]
+  passwordResetTokens    PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique // sha256 of the token sent by email; the raw token is never stored
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Category {
@@ -172,6 +186,7 @@ model Enrollment {
   completedAt DateTime?
   lastLessonId String?
   expiresAt   DateTime? // access validity (1 year from enrollment); null = no expiry
+  expiryReminderSentAt DateTime? // set when the "access ending soon" email is sent
   createdAt   DateTime  @default(now())
 
   @@unique([userId, courseId])

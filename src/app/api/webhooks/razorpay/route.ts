@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     if (payment.status !== "PAID") {
       await db.payment.update({ where: { id: payment.id }, data: { status: "PAID", razorpayPaymentId: entity.id } });
     }
-    await enrollUser(payment.userId, payment.courseId);
+    await enrollUser(payment.userId, payment.courseId, { amount: payment.amount, paymentId: entity.id });
   } else if (event.event === "payment.failed" && payment.status === "CREATED") {
     await db.payment.update({ where: { id: payment.id }, data: { status: "FAILED" } });
   }

@@ -72,6 +72,11 @@ export function LoginForm({ callbackUrl, initialError }: { callbackUrl: string; 
       <Field label="Password" htmlFor="password">
         <PasswordInput id="password" name="password" autoComplete="current-password" required placeholder="••••••••" />
       </Field>
+      <div className="-mt-2 text-right">
+        <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">
+          Forgot password?
+        </Link>
+      </div>
       <button type="submit" disabled={pending || state?.ok} className={buttonClass("primary", "lg", "w-full")}>
         {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Log in
       </button>

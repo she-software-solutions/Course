@@ -60,14 +60,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.id = user.id;
         token.role = user.role;
         token.refreshedAt = Date.now();
+        token.authAt = Date.now(); // when this sign-in happened
       }
       const stale = !token.refreshedAt || Date.now() - (token.refreshedAt as number) > REFRESH_MS;
       if (token.id && (stale || trigger === "update")) {
         const fresh = await db.user.findUnique({
           where: { id: token.id as string },
-          select: { role: true, isActive: true, name: true, image: true },
+          select: { role: true, isActive: true, name: true, image: true, passwordChangedAt: true },
         });
         if (!fresh || !fresh.isActive) return null; // forces sign-out
+        // Sessions created before a password change/reset are signed out.
+        if (fresh.passwordChangedAt && ((token.authAt as number | undefined) ?? 0) < fresh.passwordChangedAt.getTime()) return null;
         token.role = fresh.role;
         token.name = fresh.name;
         token.picture = fresh.image;

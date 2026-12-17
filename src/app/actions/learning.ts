@@ -5,6 +5,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertUser, type SessionUser } from "@/lib/session";
 import { canAccessCourse, evaluateCompletion } from "@/lib/learning";
+import { queueEmail } from "@/lib/email/mailer";
+import { absoluteUrl, newQuestionEmail, questionAnsweredEmail } from "@/lib/email/templates";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 
 async function courseForLesson(lessonId: string) {
@@ -153,6 +155,15 @@ export async function askQuestionAction(lessonId: string, _prev: ActionState, fo
     await ensureAccess(user, course);
     const data = questionSchema.parse({ title: form.get("title"), body: form.get("body") });
     await db.question.create({ data: { ...data, lessonId, userId: user.id } });
+    if (course.tutorId !== user.id) {
+      const [tutor, lesson] = await Promise.all([
+        db.user.findUnique({ where: { id: course.tutorId }, select: { name: true, email: true, isActive: true } }),
+        db.lesson.findUnique({ where: { id: lessonId }, select: { title: true, section: { select: { course: { select: { title: true } } } } } }),
+      ]);
+      if (tutor?.isActive && lesson) {
+        queueEmail(newQuestionEmail(tutor, { learner: user.name ?? "A learner", title: data.title, body: data.body, courseTitle: lesson.section.course.title, lessonTitle: lesson.title }));
+      }
+    }
     revalidatePath(`/learn/${course.slug}`);
     return { ok: true, message: "Question posted" };
   });
@@ -161,12 +172,26 @@ export async function askQuestionAction(lessonId: string, _prev: ActionState, fo
 export async function answerQuestionAction(questionId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
     const user = await assertUser();
-    const question = await db.question.findUnique({ where: { id: questionId }, select: { lessonId: true } });
+    const question = await db.question.findUnique({
+      where: { id: questionId },
+      select: { lessonId: true, title: true, user: { select: { id: true, name: true, email: true, isActive: true } } },
+    });
     if (!question) throw new UserFacingError("Question not found.");
     const course = await courseForLesson(question.lessonId);
     await ensureAccess(user, course);
     const body = z.string().trim().min(2, "Answer is too short").max(4000).parse(form.get("body"));
     await db.answer.create({ data: { body, questionId, userId: user.id } });
+    if (question.user.id !== user.id && question.user.isActive) {
+      queueEmail(
+        questionAnsweredEmail(question.user, {
+          title: question.title,
+          answerer: user.name ?? "Someone",
+          isTutor: user.id === course.tutorId,
+          answer: body,
+          url: absoluteUrl(`/learn/${course.slug}?lesson=${question.lessonId}&tab=qa`),
+        }),
+      );
+    }
     revalidatePath(`/learn/${course.slug}`);
     revalidatePath(`/tutor/questions`);
     return { ok: true, message: "Answer posted" };

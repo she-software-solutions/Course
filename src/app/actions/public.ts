@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertUser } from "@/lib/session";
+import { adminRecipients, queueEmail } from "@/lib/email/mailer";
+import { contactAdminEmail, contactAutoReplyEmail, eventRegisteredEmail, internshipAdminEmail, internshipAppliedEmail } from "@/lib/email/templates";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 
 const contactSchema = z.object({
@@ -25,6 +27,8 @@ export async function contactAction(_prev: ActionState, form: FormData): Promise
       message: form.get("message"),
     });
     await db.contactMessage.create({ data });
+    queueEmail(contactAutoReplyEmail({ name: data.name, email: data.email }, data.subject));
+    queueEmail(contactAdminEmail(await adminRecipients(), data));
     return { ok: true, message: "Thanks! Our team will get back to you within 24 hours." };
   });
 }
@@ -54,6 +58,9 @@ export async function applyInternshipAction(internshipId: string, _prev: ActionS
     const exists = await db.internshipApplication.findUnique({ where: { internshipId_userId: { internshipId, userId: user.id } } });
     if (exists) throw new UserFacingError("You have already applied for this internship.");
     await db.internshipApplication.create({ data: { ...data, portfolioUrl: data.portfolioUrl || null, internshipId, userId: user.id } });
+    const applicant = { name: user.name ?? "there", email: user.email ?? "" };
+    queueEmail(internshipAppliedEmail(applicant, internship.title));
+    queueEmail(internshipAdminEmail(await adminRecipients(), { applicant: applicant.name, email: applicant.email, title: internship.title, internshipId }));
     revalidatePath(`/internships/${internshipId}`);
     return { ok: true, message: "Application submitted! We'll be in touch by email." };
   });
@@ -66,11 +73,12 @@ export async function registerEventAction(eventId: string, _prev: ActionState): 
     if (!event || !event.isPublished) throw new UserFacingError("Event not found.");
     if (event.startsAt < new Date()) throw new UserFacingError("This event has already started.");
     if (event.capacity && event._count.registrations >= event.capacity) throw new UserFacingError("Sorry, this event is full.");
-    await db.eventRegistration.upsert({
-      where: { eventId_userId: { eventId, userId: user.id } },
-      update: {},
-      create: { eventId, userId: user.id },
-    });
+    const already = await db.eventRegistration.findUnique({ where: { eventId_userId: { eventId, userId: user.id } } });
+    if (!already) {
+      // a double-click can race here; only the request that creates the row sends the email
+      const created = await db.eventRegistration.create({ data: { eventId, userId: user.id } }).catch(() => null);
+      if (created) queueEmail(eventRegisteredEmail({ name: user.name ?? "there", email: user.email ?? "" }, event));
+    }
     revalidatePath(`/events/${event.slug}`);
     return { ok: true, message: "You're registered! Details will be shared by email." };
   });

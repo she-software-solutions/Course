@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertUser, type SessionUser } from "@/lib/session";
+import { adminRecipients, queueEmail } from "@/lib/email/mailer";
+import { assignmentGradedEmail, courseSubmittedEmail } from "@/lib/email/templates";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 import { linesToArray, slugify } from "@/lib/utils";
 import { isSupportedVideoUrl } from "@/lib/video";
@@ -158,6 +160,7 @@ export async function submitForReviewAction(courseId: string, _prev: ActionState
       return { ok: true, message: "Course published" };
     }
     await db.course.update({ where: { id: courseId }, data: { status: "PENDING_REVIEW", reviewNote: null } });
+    queueEmail(courseSubmittedEmail(await adminRecipients(), { title: full.title, tutor: user.name ?? "A tutor" }));
     await touch(courseId, course.slug);
     revalidatePath("/admin/courses");
     return { ok: true, message: "Submitted for review. An admin will review it shortly." };
@@ -459,13 +462,28 @@ export async function gradeSubmissionAction(submissionId: string, _prev: ActionS
     const user = await assertStaff();
     const sub = await db.submission.findUnique({
       where: { id: submissionId },
-      include: { assignment: { select: { maxScore: true, sectionId: true } } },
+      include: {
+        user: { select: { name: true, email: true } },
+        assignment: { select: { id: true, title: true, maxScore: true, sectionId: true, section: { select: { course: { select: { title: true } } } } } },
+      },
     });
     if (!sub) throw new UserFacingError("Submission not found.");
     const course = await ownCourse(user, await courseIdOfSection(sub.assignment.sectionId));
     const data = gradeSchema.parse({ score: form.get("score") || 0, feedback: form.get("feedback") || undefined, status: form.get("status") });
     if (data.score > sub.assignment.maxScore) throw new UserFacingError(`Score cannot exceed ${sub.assignment.maxScore}.`);
     await db.submission.update({ where: { id: submissionId }, data: { ...data, feedback: data.feedback ?? null, gradedById: user.id } });
+    queueEmail(
+      assignmentGradedEmail(sub.user, {
+        title: sub.assignment.title,
+        courseTitle: sub.assignment.section.course.title,
+        courseSlug: course.slug,
+        assignmentId: sub.assignment.id,
+        status: data.status,
+        score: data.score,
+        maxScore: sub.assignment.maxScore,
+        feedback: data.feedback ?? null,
+      }),
+    );
     revalidatePath("/tutor/submissions");
     revalidatePath(`/learn/${course.slug}`);
     return { ok: true, message: data.status === "GRADED" ? "Submission graded" : "Resubmission requested" };

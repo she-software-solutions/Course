@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
+import { queueEmail } from "@/lib/email/mailer";
+import { certificateEmail, enrollmentEmail } from "@/lib/email/templates";
 import type { SessionUser } from "@/lib/session";
 
 /** Course with its full curriculum, ordered. */
@@ -79,31 +81,54 @@ export async function evaluateCompletion(userId: string, courseId: string) {
   }
   let certificateCode: string | null = null;
   if (course.certificateOn) {
-    const cert = await db.certificate.upsert({
-      where: { userId_courseId: { userId, courseId } },
-      update: {},
-      create: { userId, courseId, code: newCertificateCode() },
-    });
-    certificateCode = cert.code;
+    const existing = await db.certificate.findUnique({ where: { userId_courseId: { userId, courseId } } });
+    if (existing) {
+      certificateCode = existing.code;
+    } else {
+      const cert = await db.certificate
+        .create({ data: { userId, courseId, code: newCertificateCode() }, include: { user: true, course: { select: { title: true } } } })
+        .catch(() => null); // a concurrent request created it first
+      if (cert) {
+        certificateCode = cert.code;
+        queueEmail(certificateEmail(cert.user, cert.course, cert.code));
+      } else {
+        certificateCode = (await db.certificate.findUnique({ where: { userId_courseId: { userId, courseId } } }))?.code ?? null;
+      }
+    }
   }
   return { completed: true, certificateCode };
 }
 
 /**
- * Enroll a user, or renew an expired enrollment for another validity period.
- * Re-calling while the enrollment is still active leaves it unchanged (idempotent
- * for payment verification + webhook both firing).
+ * Enroll a user, or renew an expired enrollment for another validity period,
+ * and email a confirmation (with a receipt for paid enrollments).
+ * Re-calling while the enrollment is still active leaves it unchanged and sends
+ * nothing — payment verification and the webhook can both call this safely.
  */
-export async function enrollUser(userId: string, courseId: string) {
+export async function enrollUser(userId: string, courseId: string, payment?: { amount: number; paymentId: string | null }) {
   const existing = await db.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } });
   if (existing && isEnrollmentActive(existing)) return existing;
-  if (existing) return db.enrollment.update({ where: { id: existing.id }, data: { expiresAt: newExpiry() } });
-  try {
-    return await db.enrollment.create({ data: { userId, courseId, expiresAt: newExpiry() } });
-  } catch {
-    // concurrent verify + webhook: the other request created it first
-    return db.enrollment.findUniqueOrThrow({ where: { userId_courseId: { userId, courseId } } });
+
+  let enrollment;
+  if (existing) {
+    enrollment = await db.enrollment.update({ where: { id: existing.id }, data: { expiresAt: newExpiry(), expiryReminderSentAt: null } });
+  } else {
+    try {
+      enrollment = await db.enrollment.create({ data: { userId, courseId, expiresAt: newExpiry() } });
+    } catch {
+      // concurrent verify + webhook: the other request created it (and sends the email)
+      return db.enrollment.findUniqueOrThrow({ where: { userId_courseId: { userId, courseId } } });
+    }
   }
+
+  const [user, course] = await Promise.all([
+    db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+    db.course.findUnique({ where: { id: courseId }, select: { title: true, slug: true } }),
+  ]);
+  if (user && course) {
+    queueEmail(enrollmentEmail(user, course, enrollment.expiresAt, payment ? { ...payment, renewal: Boolean(existing) } : undefined));
+  }
+  return enrollment;
 }
 
 /** Rating summaries for many courses in one query. */

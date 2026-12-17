@@ -44,6 +44,19 @@ Deactivated users are signed out within a minute.
 
 ---
 
+### Email and password reset
+- **Forgot password:** `/forgot-password` emails a single-use link that expires after 60 minutes (at most 5 requests per hour per account). The page gives the same answer whether or not the email has an account, so it can't be used to discover who is registered. Only a hash of each link's token is stored. Resetting or changing a password signs the account out on all other devices within a minute.
+- **Emails sent automatically** (branded HTML with a plain-text version):
+
+  | Who | When |
+  | --- | --- |
+  | Learner | Welcome after sign-up · enrollment confirmation with payment receipt · certificate earned · assignment graded or sent back · reply to their question · access ending in 7 days · password reset / password changed · internship application received and status updates · event registration with join link · contact-form auto-reply |
+  | Tutor | New question on their course · course approved or changes requested · promoted to Tutor |
+  | Admin | Course submitted for review · new internship application · contact-form message (reply-to set to the sender) |
+
+- Email goes through **SMTP**, so any provider works: Google Workspace/Gmail, Zoho Mail, Hostinger, Brevo or Resend. Without SMTP settings, development prints each email in the terminal instead. **Admin → Overview** shows whether email is set up and can send a test email.
+- The "access ending soon" reminder runs daily at 09:07 IST through Vercel Cron (`vercel.json` → `/api/cron/expiry-reminders`), protected by `CRON_SECRET`.
+
 ## Getting started
 
 ### Prerequisites
@@ -106,10 +119,14 @@ If you already use Docker, `docker compose up -d` starts a local database from t
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | PostgreSQL connection string |
 | `AUTH_SECRET` | ✅ | Any long random string. Generate one with `openssl rand -base64 32`, or on Windows without openssl: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
-| `AUTH_URL`, `NEXT_PUBLIC_APP_URL` | ✅ | The public URL of the site; used in certificate verification links |
+| `AUTH_URL`, `NEXT_PUBLIC_APP_URL` | ✅ | The public URL of the site; used in certificate verification links and in every link and logo inside emails |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | optional | Enables "Continue with Google". Callback URL: `<APP_URL>/api/auth/callback/google` |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | for paid courses | From Razorpay Dashboard → API Keys (start with `rzp_test_` keys) |
 | `RAZORPAY_WEBHOOK_SECRET` | recommended | Dashboard → Webhooks → URL `<APP_URL>/api/webhooks/razorpay`, events `payment.captured`, `order.paid`, `payment.failed` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | for email | Your mail provider's SMTP settings. Examples are in `.env.example` |
+| `EMAIL_FROM` | for email | Sender, e.g. `She Learn <no-reply@shesoftwaresolutions.com>`. Use an address on a domain your provider is allowed to send for |
+| `ADMIN_NOTIFY_EMAIL` | optional | Inbox for admin notifications. Defaults to `contact@shesoftwaresolutions.com`; all admins are also notified |
+| `CRON_SECRET` | for reminders | Any long random string. Vercel sends it automatically to the cron job |
 
 ---
 
