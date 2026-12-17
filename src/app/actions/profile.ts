@@ -7,6 +7,9 @@ import { db } from "@/lib/db";
 import { assertUser } from "@/lib/session";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 import { optionalUrl, passwordRule } from "@/lib/validators";
+import { signIn } from "@/lib/auth";
+import { queueEmail } from "@/lib/email/mailer";
+import { passwordChangedEmail } from "@/lib/email/templates";
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Name is too short").max(80),
@@ -45,7 +48,10 @@ export async function changePasswordAction(_prev: ActionState, form: FormData): 
     if (dbUser.passwordHash && !(await bcrypt.compare(current, dbUser.passwordHash))) {
       throw new UserFacingError("Your current password is incorrect.");
     }
-    await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12) } });
-    return { ok: true, message: "Password updated" };
+    await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12), passwordChangedAt: new Date() } });
+    // Other devices are signed out by passwordChangedAt; give this browser a fresh session.
+    await signIn("credentials", { email: dbUser.email, password: next, redirect: false });
+    queueEmail(passwordChangedEmail(dbUser));
+    return { ok: true, message: "Password updated. You've been signed out on other devices." };
   });
 }

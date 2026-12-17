@@ -1,5 +1,7 @@
 "use server";
 
+import crypto from "node:crypto";
+import { hashResetToken as hashToken } from "@/lib/password-reset";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { AuthError as NextAuthError, CredentialsSignin } from "next-auth";
@@ -7,6 +9,8 @@ import { db } from "@/lib/db";
 import { signIn } from "@/lib/auth";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 import { passwordRule } from "@/lib/validators";
+import { queueEmail } from "@/lib/email/mailer";
+import { absoluteUrl, passwordChangedEmail, passwordResetEmail, welcomeEmail } from "@/lib/email/templates";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Please enter your full name").max(80),
@@ -50,8 +54,58 @@ export async function registerAction(_prev: ActionState, form: FormData): Promis
     await db.user.create({
       data: { name: data.name, email: data.email, phone: data.phone, passwordHash: await bcrypt.hash(data.password, 12), role: "LEARNER" },
     });
+    queueEmail(welcomeEmail({ name: data.name, email: data.email }));
   });
   if (!result?.ok) return result;
   const signedIn = await credentialsSignIn(String(form.get("email")), String(form.get("password")));
   return signedIn?.ok ? { ok: true, message: "Welcome to She Learn!" } : signedIn;
+}
+
+// ---------- forgot / reset password ----------
+
+const RESET_MINUTES = 60;
+const MAX_RESETS_PER_HOUR = 5;
+
+/**
+ * Emails a single-use reset link. Always answers the same way, so the form
+ * can't be used to find out which emails have accounts.
+ */
+export async function requestPasswordResetAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const done: ActionState = { ok: true, message: "If an account exists for that email, we've sent a reset link. Check your inbox and spam folder." };
+  const parsed = z.email().safeParse(String(form.get("email") ?? "").toLowerCase().trim());
+  if (!parsed.success) return { ok: false, error: "Enter a valid email address." };
+
+  const user = await db.user.findUnique({ where: { email: parsed.data }, select: { id: true, name: true, email: true, isActive: true } });
+  if (!user || !user.isActive) return done;
+
+  const recent = await db.passwordResetToken.count({ where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
+  if (recent >= MAX_RESETS_PER_HOUR) return done;
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db.passwordResetToken.create({
+    data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60 * 1000) },
+  });
+  queueEmail(passwordResetEmail(user, absoluteUrl(`/reset-password?token=${token}`), RESET_MINUTES));
+  return done;
+}
+
+export async function resetPasswordAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const token = String(form.get("token") ?? "");
+    const password = passwordRule.parse(form.get("password"));
+    if (password !== form.get("confirm")) throw new UserFacingError("The two passwords don't match.");
+
+    const row = await db.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+    if (!row || row.usedAt || row.expiresAt <= new Date() || !row.user.isActive) {
+      throw new UserFacingError("This reset link has expired or was already used. Request a new one.");
+    }
+    const now = new Date();
+    await db.$transaction([
+      db.user.update({ where: { id: row.userId }, data: { passwordHash: await bcrypt.hash(password, 12), passwordChangedAt: now } }),
+      // the used link and any other open links stop working
+      db.passwordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: now } }),
+    ]);
+    queueEmail(passwordChangedEmail(row.user));
+    return { ok: true, message: "Password updated. You can now log in." };
+  });
 }

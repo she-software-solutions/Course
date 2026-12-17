@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     const payment = await db.payment.findUnique({ where: { id: dev.data.paymentId } });
     if (!payment || payment.userId !== user.id) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
     await db.payment.update({ where: { id: payment.id }, data: { status: "PAID", razorpayPaymentId: `dev_${payment.id}` } });
-    await enrollUser(user.id, payment.courseId);
+    await enrollUser(user.id, payment.courseId, { amount: payment.amount, paymentId: `dev_${payment.id}` });
     return NextResponse.json({ ok: true });
   }
 
@@ -43,6 +43,6 @@ export async function POST(req: Request) {
   if (payment.status !== "PAID") {
     await db.payment.update({ where: { id: payment.id }, data: { status: "PAID", razorpayPaymentId: razorpay_payment_id } });
   }
-  await enrollUser(user.id, payment.courseId);
+  await enrollUser(user.id, payment.courseId, { amount: payment.amount, paymentId: razorpay_payment_id });
   return NextResponse.json({ ok: true });
 }

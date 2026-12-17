@@ -19,5 +19,6 @@ declare module "@auth/core/jwt" {
     id?: string;
     role?: AppRole;
     refreshedAt?: number;
+    authAt?: number;
   }
 }

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertUser } from "@/lib/session";
+import { emailEnabled, queueEmail, sendEmail } from "@/lib/email/mailer";
+import { applicationStatusEmail, courseReviewedEmail, roleChangedEmail, testEmail } from "@/lib/email/templates";
 import { runAction, UserFacingError, type ActionState } from "@/lib/actions";
 import { slugify } from "@/lib/utils";
 import { passwordRule } from "@/lib/validators";
@@ -20,7 +22,9 @@ export async function setUserRoleAction(userId: string, _prev: ActionState, form
     const admin = await assertAdmin();
     if (userId === admin.id) throw new UserFacingError("You cannot change your own role.");
     const role = roleEnum.parse(form.get("role"));
-    await db.user.update({ where: { id: userId }, data: { role } });
+    const before = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { role: true } });
+    const updated = await db.user.update({ where: { id: userId }, data: { role } });
+    if (role !== "LEARNER" && role !== before.role) queueEmail(roleChangedEmail(updated, role));
     revalidatePath("/admin/users");
     return { ok: true, message: `Role updated to ${role.toLowerCase()}` };
   });
@@ -61,7 +65,7 @@ export async function reviewCourseAction(courseId: string, _prev: ActionState, f
     await assertAdmin();
     const decision = z.enum(["approve", "reject"]).parse(form.get("decision"));
     const note = String(form.get("note") ?? "").trim();
-    const course = await db.course.findUnique({ where: { id: courseId } });
+    const course = await db.course.findUnique({ where: { id: courseId }, include: { tutor: { select: { name: true, email: true } } } });
     if (!course) throw new UserFacingError("Course not found.");
     if (decision === "reject" && note.length < 5) throw new UserFacingError("Add a short note explaining what needs to change.");
     await db.course.update({
@@ -71,6 +75,7 @@ export async function reviewCourseAction(courseId: string, _prev: ActionState, f
           ? { status: "PUBLISHED", publishedAt: course.publishedAt ?? new Date(), reviewNote: null }
           : { status: "REJECTED", reviewNote: note },
     });
+    queueEmail(courseReviewedEmail(course.tutor, { id: course.id, title: course.title, slug: course.slug, approved: decision === "approve", note }));
     revalidatePath("/admin/courses");
     revalidatePath(`/courses/${course.slug}`);
     revalidatePath("/courses");
@@ -189,7 +194,13 @@ export async function setApplicationStatusAction(applicationId: string, _prev: A
   return runAction(async () => {
     await assertAdmin();
     const status = z.enum(["APPLIED", "SHORTLISTED", "ACCEPTED", "REJECTED"]).parse(form.get("status"));
-    const app = await db.internshipApplication.update({ where: { id: applicationId }, data: { status } });
+    const before = await db.internshipApplication.findUniqueOrThrow({ where: { id: applicationId }, select: { status: true } });
+    const app = await db.internshipApplication.update({
+      where: { id: applicationId },
+      data: { status },
+      include: { user: { select: { name: true, email: true } }, internship: { select: { title: true } } },
+    });
+    if (status !== before.status) queueEmail(applicationStatusEmail(app.user, app.internship.title, status));
     revalidatePath(`/admin/internships/${app.internshipId}`);
     return { ok: true, message: `Application ${status.toLowerCase()}` };
   });
@@ -275,5 +286,17 @@ export async function deleteMessageAction(messageId: string, _prev: ActionState)
     await db.contactMessage.delete({ where: { id: messageId } });
     revalidatePath("/admin/messages");
     return { ok: true, message: "Message deleted" };
+  });
+}
+
+// ---------- email ----------
+
+export async function sendTestEmailAction(_prev: ActionState): Promise<ActionState> {
+  return runAction(async () => {
+    const admin = await assertAdmin();
+    if (!emailEnabled) throw new UserFacingError("Email isn't set up yet. Add the SMTP settings to your environment variables first.");
+    const res = await sendEmail(testEmail(admin.email ?? ""));
+    if (!res.ok) throw new UserFacingError(`Sending failed: ${res.error}. Check your SMTP settings.`);
+    return { ok: true, message: `Test email sent to ${admin.email}` };
   });
 }

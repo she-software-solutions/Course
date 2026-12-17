@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { BookOpen, GraduationCap, IndianRupee, Users } from "lucide-react";
+import { BookOpen, GraduationCap, IndianRupee, Mail, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { Badge, Card, CardHeader, PageHeader, StatCard, Table } from "@/components/ui/misc";
 import { formatDate, formatDateTime, formatINR } from "@/lib/utils";
 import { paymentTone } from "@/lib/tones";
+import { emailEnabled } from "@/lib/email/mailer";
+import { ActionForm, SubmitButton } from "@/components/forms/action-form";
+import { sendTestEmailAction } from "@/app/actions/admin";
 
 export default async function AdminOverview() {
   await requireUser(["ADMIN"]);
@@ -35,6 +38,27 @@ export default async function AdminOverview() {
         <StatCard label="Enrollments" value={enrollments} hint={`${enrollments30} in the last 30 days`} icon={<GraduationCap className="h-5 w-5" />} />
         <StatCard label="Published courses" value={statusCount("PUBLISHED")} hint={`${statusCount("PENDING_REVIEW")} awaiting review · ${certs} certificates issued`} icon={<BookOpen className="h-5 w-5" />} />
       </div>
+
+      <Card className="flex flex-wrap items-center gap-4 p-5">
+        <div className={emailEnabled ? "rounded-xl bg-success-soft p-2.5 text-success" : "rounded-xl bg-warning-soft p-2.5 text-warning"}>
+          <Mail className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{emailEnabled ? "Email is set up" : "Email isn't set up yet"}</p>
+          <p className="text-sm text-muted-foreground">
+            {emailEnabled
+              ? "Password resets, receipts, certificates and notifications are being sent."
+              : "Add SMTP_HOST, SMTP_USER, SMTP_PASS and EMAIL_FROM to the environment variables to send password resets, receipts and notifications."}
+          </p>
+        </div>
+        {emailEnabled ? (
+          <ActionForm action={sendTestEmailAction}>
+            <SubmitButton variant="outline" size="sm">
+              Send test email to me
+            </SubmitButton>
+          </ActionForm>
+        ) : null}
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
